@@ -106,45 +106,55 @@ const compile = (gl, type, src) => {
   const s = gl.createShader(type);
   gl.shaderSource(s, src);
   gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+    throw new Error(gl.getShaderInfoLog(s));
   return s;
 };
 
 const start = () => {
-  const canvas = document.querySelector('.goo');
-  const card = document.querySelector('.card');
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: true });
+  const canvas = document.querySelector(".goo");
+  const card = document.querySelector(".card");
+  const gl = canvas.getContext("webgl", {
+    antialias: false,
+    alpha: true,
+    premultipliedAlpha: true,
+  });
   if (!gl) return;
-  gl.getExtension('OES_standard_derivatives');
+  gl.getExtension("OES_standard_derivatives");
 
   const prog = gl.createProgram();
   gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
   gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+    throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(prog, 'p');
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 3, -1, -1, 3]),
+    gl.STATIC_DRAW
+  );
+  const loc = gl.getAttribLocation(prog, "p");
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
   const u = (name) => gl.getUniformLocation(prog, name);
   const U = {
-    res: u('uRes'),
-    dpr: u('uDpr'),
-    radius: u('uRadius'),
-    box: u('uBox'),
-    blobs: u('uBlobs'),
-    count: u('uCount'),
+    res: u("uRes"),
+    dpr: u("uDpr"),
+    radius: u("uRadius"),
+    box: u("uBox"),
+    blobs: u("uBlobs"),
+    count: u("uCount"),
   };
-  gl.uniform3f(u('uBlob'), 0, 0, 1);
-  gl.uniform3f(u('uCard'), 0, 0, 0);
-  gl.uniform3f(u('uRim'), 1, 0, 1);
-  gl.uniform1f(u('uGoo'), GOO);
+  gl.uniform3f(u("uBlob"), 0, 0, 1);
+  gl.uniform3f(u("uCard"), 0, 0, 0);
+  gl.uniform3f(u("uRim"), 1, 0, 1);
+  gl.uniform1f(u("uGoo"), GOO);
 
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pressed = []; // { x, y, r, born }
   const held = new Map(); // pointerId -> the blob that pointer is feeding
   let last = 0;
@@ -172,7 +182,8 @@ const start = () => {
     const blobs = residents(box, t);
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    for (const b of held.values()) b.r = Math.min(b.r + PRESS_GROWTH * dt, PRESS_MAX);
+    for (const b of held.values())
+      b.r = Math.min(b.r + PRESS_GROWTH * dt, PRESS_MAX);
     let settling = held.size > 0;
     for (const b of pressed) {
       // pop in with a little overshoot, like a drop landing
@@ -181,11 +192,16 @@ const start = () => {
       const s = Math.max(1 - Math.exp(-7 * age) * Math.cos(11 * age), 0.02);
       blobs.push([b.x, b.y, b.r * s, b.r * s]);
     }
-    blobs.forEach((b, i) => data.set([b[0] - view.left, b[1] - view.top, b[2], b[3]], i * 4));
+    blobs.forEach((b, i) =>
+      data.set([b[0] - view.left, b[1] - view.top, b[2], b[3]], i * 4)
+    );
 
     gl.uniform2f(U.res, canvas.width, canvas.height);
     gl.uniform1f(U.dpr, dpr);
-    gl.uniform1f(U.radius, parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0);
+    gl.uniform1f(
+      U.radius,
+      parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0
+    );
     gl.uniform4f(
       U.box,
       box.left - view.left + box.width / 2,
@@ -209,7 +225,12 @@ const start = () => {
   };
 
   const drop = (e) => {
-    const b = { x: e.clientX, y: e.clientY, r: PRESS_START, born: performance.now() };
+    const b = {
+      x: e.clientX,
+      y: e.clientY,
+      r: PRESS_START,
+      born: performance.now(),
+    };
     pressed.push(b);
     if (pressed.length > MAX_BLOBS - 2) pressed.shift();
     held.set(e.pointerId, b);
@@ -218,37 +239,42 @@ const start = () => {
   };
   const release = (e) => {
     held.delete(e.pointerId);
-    if (!held.size) document.documentElement.classList.remove('drawing');
+    if (!held.size) document.documentElement.classList.remove("drawing");
   };
   // Press to place a drop, hold to swell it, drag to leave a trail of drops.
-  window.addEventListener('pointerdown', (e) => {
-    document.documentElement.classList.add('drawing');
+  window.addEventListener("pointerdown", (e) => {
+    document.documentElement.classList.add("drawing");
     drop(e);
   });
-  window.addEventListener('pointermove', (e) => {
+  window.addEventListener("pointermove", (e) => {
     const b = held.get(e.pointerId);
-    if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) > Math.max(b.r * 0.8, 12)) drop(e);
+    if (
+      b &&
+      Math.hypot(e.clientX - b.x, e.clientY - b.y) > Math.max(b.r * 0.8, 12)
+    )
+      drop(e);
   });
-  window.addEventListener('pointerup', release);
-  window.addEventListener('pointercancel', release);
+  window.addEventListener("pointerup", release);
+  window.addEventListener("pointercancel", release);
 
   // Let a finger draw instead of scrolling, unless the card's text really
   // needs to scroll, in which case vertical drags over it still do.
   const touch = () => {
-    card.style.touchAction = card.scrollHeight > card.clientHeight + 1 ? 'pan-y' : 'none';
+    card.style.touchAction =
+      card.scrollHeight > card.clientHeight + 1 ? "pan-y" : "none";
     request();
   };
-  window.addEventListener('resize', touch);
+  window.addEventListener("resize", touch);
   touch();
-  reduced.addEventListener('change', request);
+  reduced.addEventListener("change", request);
 
   // The canvas now paints the card; drop its CSS fallback background.
-  document.documentElement.classList.add('goo-on');
+  document.documentElement.classList.add("goo-on");
   request();
 };
 
 try {
   start();
 } catch (err) {
-  console.warn('goo: falling back to the plain card', err);
+  console.warn("goo: falling back to the plain card", err);
 }
